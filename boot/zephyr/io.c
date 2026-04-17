@@ -61,40 +61,51 @@
 
 #ifdef CONFIG_MCUBOOT_INDICATION_LED
 
-/*
- * The led0 devicetree alias is optional. If present, we'll use it
- * to turn on the LED whenever the button is pressed.
- */
-#if DT_NODE_EXISTS(DT_ALIAS(mcuboot_led0))
-#define LED0_NODE DT_ALIAS(mcuboot_led0)
-#elif DT_NODE_EXISTS(DT_ALIAS(bootloader_led0))
-#warning "bootloader-led0 alias is deprecated; use mcuboot-led0 instead"
-#define LED0_NODE DT_ALIAS(bootloader_led0)
+#if !DT_NODE_EXISTS(DT_ALIAS(mcuboot_led0)) && \
+    !DT_NODE_EXISTS(DT_ALIAS(mcuboot_led1)) && \
+    !DT_NODE_EXISTS(DT_ALIAS(mcuboot_led2))
+/* A build error here means your board isn't set up to drive MCUboot LEDs. */
+#error "Unsupported board: mcuboot-led aliases are not defined"
 #endif
 
-#if DT_NODE_HAS_STATUS(LED0_NODE, okay) && DT_NODE_HAS_PROP(LED0_NODE, gpios)
-static const struct gpio_dt_spec led0 = GPIO_DT_SPEC_GET(LED0_NODE, gpios);
-#else
-/* A build error here means your board isn't set up to drive an LED. */
-#error "Unsupported board: led0 devicetree alias is not defined"
+static const struct gpio_dt_spec leds[] = {
+#if DT_NODE_EXISTS(DT_ALIAS(mcuboot_led0)) && \
+    DT_NODE_HAS_STATUS(DT_ALIAS(mcuboot_led0), okay) && \
+    DT_NODE_HAS_PROP(DT_ALIAS(mcuboot_led0), gpios)
+    GPIO_DT_SPEC_GET(DT_ALIAS(mcuboot_led0), gpios),
 #endif
+#if DT_NODE_EXISTS(DT_ALIAS(mcuboot_led1)) && \
+    DT_NODE_HAS_STATUS(DT_ALIAS(mcuboot_led1), okay) && \
+    DT_NODE_HAS_PROP(DT_ALIAS(mcuboot_led1), gpios)
+    GPIO_DT_SPEC_GET(DT_ALIAS(mcuboot_led1), gpios),
+#endif
+#if DT_NODE_EXISTS(DT_ALIAS(mcuboot_led2)) && \
+    DT_NODE_HAS_STATUS(DT_ALIAS(mcuboot_led2), okay) && \
+    DT_NODE_HAS_PROP(DT_ALIAS(mcuboot_led2), gpios)
+    GPIO_DT_SPEC_GET(DT_ALIAS(mcuboot_led2), gpios),
+#endif
+};
 
 BOOT_LOG_MODULE_DECLARE(mcuboot);
 
 void io_led_init(void)
 {
-    if (!device_is_ready(led0.port)) {
-        BOOT_LOG_ERR("Didn't find LED device referred by the LED0_NODE\n");
-        return;
-    }
+    for (size_t index = 0; index < ARRAY_SIZE(leds); index++) {
+        if (!device_is_ready(leds[index].port)) {
+            BOOT_LOG_ERR("Didn't find LED device referred by mcuboot-led%u\n",
+                         (unsigned int)index);
+            return;
+        }
 
-    gpio_pin_configure_dt(&led0, GPIO_OUTPUT);
-    gpio_pin_set_dt(&led0, 0);
+        gpio_pin_configure_dt(&leds[index], GPIO_OUTPUT_INACTIVE);
+    }
 }
 
 void io_led_set(int value)
 {
-    gpio_pin_set_dt(&led0, value);
+    for (size_t index = 0; index < ARRAY_SIZE(leds); index++) {
+        gpio_pin_set_dt(&leds[index], value);
+    }
 }
 #endif /* CONFIG_MCUBOOT_INDICATION_LED */
 

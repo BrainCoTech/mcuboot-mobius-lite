@@ -452,11 +452,6 @@ int main(void)
     BOOT_LOG_INF("Starting Direct-XIP bootloader");
 #endif
 
-#ifdef CONFIG_MCUBOOT_INDICATION_LED
-    /* LED init */
-    io_led_init();
-#endif
-
     os_heap_init();
 
     ZEPHYR_BOOT_LOG_START();
@@ -524,6 +519,14 @@ int main(void)
 #ifdef CONFIG_MCUBOOT_INDICATION_LED
     io_led_set(1);
 #endif
+#endif
+
+#ifdef CONFIG_MCUBOOT_INDICATION_LED
+    /* 只在有 OTA swap 待执行时才初始化并点亮 LED */
+    if (boot_swap_type() != BOOT_SWAP_TYPE_NONE) {
+        io_led_init();
+        io_led_set(1);
+    }
 #endif
 
     BOOT_HOOK_GO_CALL_FIH(boot_go_hook, FIH_BOOT_HOOK_REGULAR, fih_rc, &rsp);
